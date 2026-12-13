@@ -9,7 +9,7 @@ export const useSession = () => useContext(Ctx);
 export const HOME = { family: "/dashboard", police: "/reporter", medical: "/reporter", officer: "/officer", admin: "/admin", auditor: "/audit" };
 
 // alerts worth a pop-up (the welcome message is not)
-const POPUP_KINDS = ["match", "verified", "officer", "reunited", "merge", "merged", "approved"];
+const POPUP_KINDS = ["match", "rec_match", "verified", "officer", "reunited", "merge", "merged", "approved"];
 const SHOWN_KEY = "shondhan_popped"; // ids already shown as a pop-up, so a reload does not repeat them
 const POLL_MS = 30000;
 

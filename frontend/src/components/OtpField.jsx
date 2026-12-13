@@ -26,8 +26,9 @@ export default function OtpField({ phone, purpose = "signup", value, onChange, e
       setSent(true); setWait(60); setDev(d.dev_code || "");
     } catch (x) {
       if (x.code === "otp_wait") { setWait(x.wait); setMsg(x.wait > 300 ? "otp_hour" : ""); setSent(true); }
-      else if (x.code === "validation" && x.fields?.phone?.[0] === "exists") { setMsg("phoneExists"); onExists?.(); }
-      else setMsg(x.code === "sms_failed" ? "sms_failed" : "network");
+      else if (x.code === "validation" && x.fields?.phone?.[0] === "exists") { setMsg("phoneExistsLong"); onExists?.(); }
+      else if (x.code === "validation") setMsg("e_phone");
+      else setMsg(x.code === "sms_failed" ? "sms_failed" : x.code === "locked" ? "otp_hour" : "network");
     } finally { setBusy(false); }
   };
 

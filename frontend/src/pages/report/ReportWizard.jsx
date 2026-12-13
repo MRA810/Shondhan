@@ -4,8 +4,10 @@ import { createCase, registerWithReport } from "../../api.js";
 import { normDigits, serverErrors, validPhone } from "../../hooks.js";
 import { usePrefs } from "../../prefs.jsx";
 import { DIVISIONS, ID_TYPES, RELATIONS } from "../../traits.js";
-import { clothText, markText, traitsText } from "../../components/ui.jsx";
+import { Icon, clothText, markText, traitsText } from "../../components/ui.jsx";
+import RefPicture from "../../components/RefPicture.jsx";
 import MarksFigure from "../../body/MarksFigure.jsx";
+import MarksVideo from "../../components/MarksVideo.jsx";
 import OtpField from "../../components/OtpField.jsx";
 import { ClothingEditor, Field, MarksEditor, PhotoPicker, Select, TraitsPicker } from "../../components/TraitInputs.jsx";
 
@@ -203,7 +205,11 @@ export default function ReportWizard({ guest }) {
   return (
     <div className="wizard">
       <div className="wizhead">
-        <p className="steps">{t("stepOf", { a: idx + 1, b: steps.length })} · {t(guest && idx >= STEPS_REPORT.length ? "wz_partYou" : "wz_partReport")}</p>
+        <div className="wiztop">
+          <p className="steps">{t("stepOf", { a: idx + 1, b: steps.length })} · {t(guest && idx >= STEPS_REPORT.length ? "wz_partYou" : "wz_partReport")}</p>
+          {/* the answers stay saved in this tab, so going home loses nothing */}
+          <Link to={guest ? "/" : "/dashboard"} className="chip homebtn"><Icon name="home" /><span>{t("nav_home")}</span></Link>
+        </div>
         <div className="progress" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={idx + 1}
           aria-label={t("progress")}><span style={{ width: `${((idx + 1) / steps.length) * 100}%` }} /></div>
       </div>
@@ -263,6 +269,7 @@ export default function ReportWizard({ guest }) {
 
         {step === "marks" && (
           <>
+            <MarksVideo />
             <fieldset className="radios three" aria-describedby={err.marks_answer ? "marks-err" : undefined}>
               <legend>{t("mk_question", { name: f.person_name || t("unknownPerson") })}</legend>
               {["yes", "no", "unsure"].map((a) => (
@@ -291,20 +298,26 @@ export default function ReportWizard({ guest }) {
         )}
 
         {step === "photos" && (
-          <>
-            <PhotoPicker id="photos" files={files.photos} max={8} onError={(e) => setErr({ photos: e })}
-              onChange={(v) => { files.photos = v; setFilesTick((x) => x + 1); setErr({}); }} />
-            {err.photos && <p className="fielderr" role="alert">{t(err.photos)}</p>}
-            <p className="note">{t("privacyNote")}</p>
-          </>
+          <div className="refsplit">
+            <div>
+              <PhotoPicker id="photos" files={files.photos} max={8} onError={(e) => setErr({ photos: e })}
+                onChange={(v) => { files.photos = v; setFilesTick((x) => x + 1); setErr({}); }} />
+              {err.photos && <p className="fielderr" role="alert">{t(err.photos)}</p>}
+              <p className="note">{t("privacyNote")}</p>
+            </div>
+            <RefPicture kind="person" />
+          </div>
         )}
 
         {step === "docs" && (
-          <>
-            <PhotoPicker id="documents" files={files.documents} max={4} onError={(e) => setErr({ documents: e })}
-              onChange={(v) => { files.documents = v; setFilesTick((x) => x + 1); }} />
-            {err.documents && <p className="fielderr" role="alert">{t(err.documents)}</p>}
-          </>
+          <div className="refsplit">
+            <div>
+              <PhotoPicker id="documents" files={files.documents} max={4} onError={(e) => setErr({ documents: e })}
+                onChange={(v) => { files.documents = v; setFilesTick((x) => x + 1); }} />
+              {err.documents && <p className="fielderr" role="alert">{t(err.documents)}</p>}
+            </div>
+            <RefPicture kind="idcard" />
+          </div>
         )}
 
         {isReview && (
@@ -343,7 +356,13 @@ export default function ReportWizard({ guest }) {
         {step === "verify" && (
           <>
             <OtpField phone={f.phone} value={f.otp} onChange={(v) => val("otp", v)} error={err.otp}
-              onExists={() => { setErr({ phone: "phoneExists" }); goTo("you"); }} />
+              onExists={() => setErr((e) => ({ ...e, phone: "phoneExists" }))} />
+            {err.phone === "phoneExists" && (
+              <div className="row existsfix" style={{ gap: 10, flexWrap: "wrap", margin: "-4px 0 14px" }}>
+                <button type="button" className="ghost" onClick={() => { goTo("you"); setErr({ phone: "phoneExists" }); }}>{t("changeNumber")}</button>
+                <Link className="primary inline" to="/login">{t("loginInstead")}</Link>
+              </div>
+            )}
             <Field id="password" label={t("pw")} hint={t("pwHint")} error={err.password}>
               <input id="password" type="password" autoComplete="new-password" value={f.password} onChange={set("password")} {...inv("password")} />
             </Field>

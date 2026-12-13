@@ -50,6 +50,8 @@ const T = {
   consent: ["আমি সন্ধানের নিয়ম ও গোপনীয়তা নীতিতে সম্মত। আমার দেওয়া তথ্য শুধু নিখোঁজ ব্যক্তিকে খুঁজতে ব্যবহার হবে।", "I agree to Shondhan's terms and privacy policy. My information is used only to find the missing person."],
   e_phone: ["সঠিক মোবাইল নম্বর দিন (১১ সংখ্যা, 01 দিয়ে শুরু)।", "Enter a valid mobile number (11 digits, starting with 01)."],
   phoneExists: ["এই নম্বরে আগে থেকেই অ্যাকাউন্ট আছে।", "An account with this number already exists."],
+  phoneExistsLong: ["এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে, তাই কোড পাঠানো হয়নি। লগইন করুন, অথবা অন্য নম্বর দিন।", "This number already has an account, so no code was sent. Log in, or use a different number."],
+  changeNumber: ["নম্বর বদলান", "Use a different number"],
   e_email: ["সঠিক ইমেইল দিন বা ঘরটি ফাঁকা রাখুন।", "Enter a valid email or leave it empty."],
   emailExists: ["এই ইমেইল আগে ব্যবহার করা হয়েছে।", "This email is already used."],
   e_age: ["অ্যাকাউন্ট খুলতে বয়স ১৮ বা তার বেশি হতে হবে।", "You must be 18 or older to create an account."], e_rel: ["সম্পর্ক বেছে নিন।", "Choose the relationship."],
@@ -388,6 +390,12 @@ const T = {
   rp_total: ["{n}টি রিপোর্ট", "{n} reports"], rp_shown: ["প্রথম {n}টি দেখানো হচ্ছে, খোঁজ আরও নির্দিষ্ট করুন", "showing the first {n}, narrow the search"],
   act_reset_password: ["পাসওয়ার্ড বদল", "Reset password"],
   // ---------- body marks: clearer steps ----------
+  mk_video: ["কীভাবে চিহ্ন যোগ করবেন", "How to add a mark"], mk_videoOpen: ["নির্দেশনার ভিডিও দেখুন", "Watch the how-to video"],
+  mk_videoInfo: ["কীভাবে চিহ্ন যোগ করবেন · ২৪ সেকেন্ড", "How to add a mark · 24 seconds"],
+  mk_videoPlay: ["ভিডিও চালান", "Play the video"],
+  mk_videoLeft: ["আর {n} সেকেন্ড পর বাদ দিতে পারবেন", "You can skip in {n} seconds"],
+  mk_videoSkip: ["ভিডিও বাদ দিন", "Skip video"], mk_videoDone: ["এগিয়ে যান", "Continue"], mk_videoAgain: ["আবার দেখুন", "Watch again"],
+  mk_videoFailed: ["ভিডিওটি চালানো যাচ্ছে না। আপনি এগিয়ে যেতে পারেন।", "The video could not be played. You can continue without it."],
   mk_question: ["{name}-এর শরীরে কি কোনো দাগ, তিল, ট্যাটু বা অন্য চিহ্ন আছে?", "Does {name} have any scars, moles, tattoos or other marks?"],
   mk_ans_yes: ["হ্যাঁ, আছে", "Yes"], mk_ans_no: ["না, নেই", "No"], mk_ans_unsure: ["জানি না", "Not sure"],
   e_marksAnswer: ["হ্যাঁ, না বা জানি না, যেকোনো একটি বেছে নিন।", "Please choose Yes, No or Not sure."],
@@ -433,6 +441,23 @@ const T = {
   toast_reunited: ["পরিবারের সাথে মিলন হয়েছে", "Reunited"], toast_merged: ["রেকর্ড একত্র হয়েছে", "Records merged"],
   toast_approved: ["অ্যাকাউন্ট অনুমোদিত", "Account approved"], close: ["বন্ধ করুন", "Close"],
   toast_more: ["আরও {n}টি নতুন বার্তা", "{n} more new alerts"],
+  // ---------- police / medical: a family report matches their record ----------
+  toast_recMatch: ["আপনার রেকর্ডের সাথে মিল পাওয়া গেছে", "A family report matches your record"],
+  n_rec_match: ["পরিবারের একটি পোস্ট ({name}) আপনার রেকর্ডের ({place}) সাথে {pct}% মিলেছে।", "A family report ({name}) matches your record ({place}) by {pct}%."],
+  // ---------- simple family dashboard ----------
+  fd_lead: ["আপনার পোস্ট ও মিলের খবর এখানে।", "Your posts and any matches, all in one place."],
+  fd_searching: ["খোঁজা চলছে", "Still searching"],
+  fd_emailTitle: ["আপনার ইমেইল যোগ করুন", "Add your email"],
+  fd_emailText: ["ফোনে না পেলে কর্মকর্তারা ইমেইলে আপনার সাথে যোগাযোগ করতে পারবেন।", "If officers cannot reach you by phone, they can contact you by email."],
+  fd_emailBtn: ["ইমেইল যোগ করুন", "Add email"],
+  e_emailNeeded: ["সঠিক ইমেইল লিখুন, যেমন name@example.com", "Enter a valid email, like name@example.com"],
+  // ---------- example pictures beside the photo pickers ----------
+  rf_example: ["উদাহরণ", "Example"],
+  rf_front: ["সামনে", "Front"], rf_left: ["বাম পাশ", "Left side"], rf_right: ["ডান পাশ", "Right side"],
+  rf_personTip: ["মুখ পরিষ্কার দেখা যায় এমন ছবি দিন: সামনে থেকে একটি এবং দুই পাশ থেকে একটি করে। ভালো আলোতে, ফিল্টার ছাড়া।", "Give photos where the face is clearly seen: one from the front and one from each side. Good light, no filters."],
+  rf_personAlt: ["উদাহরণ: সামনে, বাম ও ডান পাশ থেকে তোলা তিনটি ছবি", "Example: three photos, from the front, left side and right side"],
+  rf_idTip: ["পুরো কার্ড ছবিতে রাখুন, সমান করে রেখে তুলুন, যেন সব লেখা পড়া যায়।", "Keep the whole card in the picture, lying flat, so all the writing can be read."],
+  rf_idAlt: ["উদাহরণ: পুরো পরিচয়পত্রের ছবি", "Example: a picture of the whole ID card"],
 };
 
 export const messages = { bn: {}, en: {} };

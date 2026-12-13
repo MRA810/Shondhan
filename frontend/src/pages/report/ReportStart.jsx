@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { usePrefs } from "../../prefs.jsx";
-import { Toggles } from "../../components/ui.jsx";
+import { PublicTop } from "../../components/ui.jsx";
 import ArtBackdrop from "../../components/ArtBackdrop.jsx";
 
 // Step 2: one big page that says what is needed, then a large Start button.
@@ -26,7 +26,7 @@ export default function ReportStart() {
     <>
       <ArtBackdrop />
       <div className="page artpage">
-        <Toggles />
+        <PublicTop />
         <main className="guestmain"><StartContent to="/report/steps?s=1" guest /></main>
       </div>
     </>

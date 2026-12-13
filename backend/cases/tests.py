@@ -585,3 +585,37 @@ class FaceMatchingTests(Base):
         call_command("explain_match", cid, record=rid, stdout=out)
         self.assertIn("photos 100% alike", out.getvalue())
         self.assertIn("MATCH", out.getvalue())
+
+
+class BothSidesToldTests(Base):
+    """A match is told to the family and to the record's poster, whichever side posted first."""
+
+    def told(self, m):
+        fam = Notification.objects.filter(user=self.fam, kind="match", match=m).count()
+        rep = Notification.objects.filter(user=m.record.reporter, kind="rec_match", match=m, record=m.record).count()
+        return fam, rep
+
+    def test_police_first_then_family(self):
+        self.post_record()
+        self.post_case()
+        m = Match.objects.get()
+        self.assertEqual(self.told(m), (1, 1))
+        n = self.p.get("/api/notifications/").json()["items"][0]
+        self.assertEqual((n["kind"], n["case_id"], n["params"]["name"]), ("rec_match", m.case_id, "Rahim"))
+
+    def test_family_first_then_police(self):
+        self.post_case()
+        self.post_record()
+        self.assertEqual(self.told(Match.objects.get()), (1, 1))
+
+    def test_medical_reporter_is_told_too(self):
+        self.post_case()
+        self.post_record(self.m)
+        m = Match.objects.get()
+        self.assertEqual(m.record.reporter, self.medical)
+        self.assertEqual(self.told(m), (1, 1))
+
+    def test_deceased_record_tells_reporter_not_family(self):
+        self.post_record(condition="deceased")
+        self.post_case()
+        self.assertEqual(self.told(Match.objects.get()), (0, 1))

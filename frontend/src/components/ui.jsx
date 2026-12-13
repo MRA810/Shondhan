@@ -18,6 +18,7 @@ const PATHS = {
   check: "M5 12l5 5 9-11",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11",
   close: "M6 6l12 12M18 6 6 18",
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
 };
 
 export const Icon = ({ name }) => (
@@ -179,6 +180,17 @@ export function SecTitle({ title, count, children }) {
     <div className="sec">
       <h2>{title}{count != null && <span className="countbadge" aria-label={String(count)}>{num(count)}</span>}</h2>
       {children}
+    </div>
+  );
+}
+
+// Top bar of the public pages: "Authority login" on the left, language and theme on the right.
+export function PublicTop() {
+  const { t } = usePrefs();
+  return (
+    <div className="publictop">
+      <Link to="/authority" className="chip authlink"><Icon name="shield" /><span>{t("au_open")}</span></Link>
+      <Toggles />
     </div>
   );
 }

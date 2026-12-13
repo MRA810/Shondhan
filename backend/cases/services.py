@@ -36,9 +36,15 @@ def welcome(user):
 
 
 def notify_new_match(match):
-    """Living matches reach the family at once (with the score). Restricted (deceased) records
+    """A new match is told to both sides, whichever was posted first.
+    The police / medical reporter who posted the record is always told (they are trusted staff).
+    Living matches also reach the family at once (with the score). Restricted (deceased) records
     never notify the family directly: they wait in the officer queue."""
-    if match.record.is_deceased:
+    rec = match.record
+    Notification.objects.create(
+        user=rec.reporter, kind=Notification.Kind.FOUND_MATCH, case=match.case, match=match, record=rec,
+        params={"name": match.case.person_name, "pct": match.score, "place": rec.found_place})
+    if rec.is_deceased:
         return None
     return Notification.objects.create(
         user=match.case.owner, kind=Notification.Kind.MATCH, case=match.case, match=match,

@@ -1,6 +1,6 @@
 import { Navigate } from "react-router-dom";
 import { getToken } from "../../api.js";
-import { Toggles } from "../../components/ui.jsx";
+import { PublicTop } from "../../components/ui.jsx";
 import ReportWizard from "./ReportWizard.jsx";
 import ArtBackdrop from "../../components/ArtBackdrop.jsx";
 
@@ -11,7 +11,7 @@ export default function GuestReport() {
     <>
       <ArtBackdrop />
       <div className="page artpage">
-        <Toggles />
+        <PublicTop />
         <main className="guestmain"><ReportWizard guest /></main>
       </div>
     </>

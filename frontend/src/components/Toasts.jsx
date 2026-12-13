@@ -6,7 +6,7 @@ import { useSession } from "../session.jsx";
 import { Icon } from "./ui.jsx";
 import { notifLink, notifText } from "./notify.js";
 
-const TITLE = { match: "alertTitle", verified: "alertVerifiedTitle", officer: "alertOfficerTitle", reunited: "toast_reunited",
+const TITLE = { match: "alertTitle", rec_match: "toast_recMatch", verified: "alertVerifiedTitle", officer: "alertOfficerTitle", reunited: "toast_reunited",
   merge: "mergeTitle", merged: "toast_merged", approved: "toast_approved" };
 
 function Toast({ n }) {

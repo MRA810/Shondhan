@@ -239,6 +239,7 @@ class MergeRequest(models.Model):
 class Notification(models.Model):
     class Kind(models.TextChoices):
         MATCH = "match"          # family: a living-person match was found
+        FOUND_MATCH = "rec_match"  # police / medical: a family report matches your record
         VERIFIED = "verified"    # family: an officer confirmed a match
         OFFICER = "officer"      # family: an officer will contact you (restricted records)
         REUNITED = "reunited"    # family / reporter: case closed as reunited
