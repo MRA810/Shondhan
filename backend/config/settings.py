@@ -1,5 +1,6 @@
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 import os
 
 from dotenv import load_dotenv
@@ -14,7 +15,20 @@ def env_list(name, default=""):
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-insecure-key")
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
+if not DEBUG and SECRET_KEY == "dev-only-insecure-key":
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY (a long random string) when DJANGO_DEBUG=0.")
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
+
+# Railway (and similar hosts) tell the app its public address; trust it without extra setup.
+# healthcheck.railway.app is the host Railway's health check uses.
+RAILWAY_DOMAIN = os.getenv("RAILWAY_PUBLIC_DOMAIN", "")
+if RAILWAY_DOMAIN:
+    ALLOWED_HOSTS += [RAILWAY_DOMAIN]
+    CSRF_TRUSTED_ORIGINS += [f"https://{RAILWAY_DOMAIN}"]
+if os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RAILWAY_ENVIRONMENT_NAME"):
+    ALLOWED_HOSTS += ["healthcheck.railway.app"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -54,8 +68,22 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
-# PostgreSQL is the real database. DB_ENGINE=sqlite is only for quick tests without PostgreSQL.
-if os.getenv("DB_ENGINE", "postgres") == "sqlite":
+# PostgreSQL is the real database. DATABASE_URL (set by Railway, Docker Compose, Heroku-style hosts) wins over
+# the DB_* values. DB_ENGINE=sqlite is only for quick tests without PostgreSQL.
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+if DATABASE_URL:
+    _u = urlparse(DATABASE_URL)
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(_u.path.lstrip("/")),
+        "USER": unquote(_u.username or ""),
+        "PASSWORD": unquote(_u.password or ""),
+        "HOST": _u.hostname or "",
+        "PORT": str(_u.port or 5432),
+        "CONN_MAX_AGE": 60,              # reuse connections between requests
+        "CONN_HEALTH_CHECKS": True,
+    }}
+elif os.getenv("DB_ENGINE", "postgres") == "sqlite":
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "dev.sqlite3"}}
 else:
     DATABASES = {"default": {
@@ -113,7 +141,9 @@ SIMPLE_JWT = {
 FACE_MATCHING = os.getenv("FACE_MATCHING", "on")
 # buffalo_l = InsightFace (stronger; model files are NON-COMMERCIAL research only, see README) | sface = OpenCV (Apache-2.0)
 FACE_MODEL = os.getenv("FACE_MODEL", "buffalo_l")
-FACE_MODEL_DIR = BASE_DIR / "face_models"
+FACE_MODEL_DIR = Path(os.getenv("FACE_MODEL_DIR", BASE_DIR / "face_models"))
+FACE_THREADS = int(os.getenv("FACE_THREADS", "0"))  # CPU threads for the face AI; 0 = all cores
+FACE_PRELOAD = os.getenv("FACE_PRELOAD", "0") == "1"  # load the face models when the server starts, not on the first photo
 FACE_ASYNC = os.getenv("FACE_ASYNC", "1") == "1"  # find faces in a background thread after upload
 
 # SMS for phone-number codes (signup, forgot password). See accounts/sms.py.
@@ -122,8 +152,6 @@ SMS_API_KEY = os.getenv("SMS_API_KEY", "")
 SMS_SENDER_ID = os.getenv("SMS_SENDER_ID", "")
 
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
-
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
 
 # Demo only: show the SMS code on screen even in production (no SMS provider yet). Never for real users.
 OTP_DEMO_MODE = os.getenv("OTP_DEMO_MODE", "0") == "1"
@@ -135,3 +163,18 @@ if not DEBUG:
     HTTPS_ONLY = os.getenv("DJANGO_HTTPS", "1") == "1"  # set 0 to test the production build on http://localhost
     SESSION_COOKIE_SECURE = HTTPS_ONLY
     CSRF_COOKIE_SECURE = HTTPS_ONLY
+
+# Logs go to the console, so `docker logs` / the Railway log viewer show errors even with DEBUG off.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"), "propagate": False},
+        "shondhan": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        # bots probing the public address with other host names: rejected with 400, not worth a traceback each
+        "django.security.DisallowedHost": {"handlers": [], "level": "CRITICAL", "propagate": False},
+    },
+}

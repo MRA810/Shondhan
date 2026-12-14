@@ -41,7 +41,67 @@ Bangla first (English toggle), dark mode by default (light toggle), glass UI, la
 
 ---
 
-## Run it
+## Run with Docker (easiest)
+
+**What Docker is, in one paragraph.** Docker packs the whole app (Python, the website, the face AI models and
+every library) into one sealed box called an *image*. Any computer or cloud host with Docker runs that box the
+same way, so nothing else has to be installed and "it works on my laptop" problems go away. A *container* is
+a running copy of the image. `docker-compose.yml` starts two containers together: the database and the app.
+A *volume* is a folder Docker keeps outside the box, so the database and the uploaded photos survive restarts.
+
+1. Install Docker Desktop (Windows / Mac) or Docker Engine (Linux).
+   On Linux, let your user run it once: `sudo usermod -aG docker $USER`, then log out and back in.
+2. In this folder:
+
+```bash
+docker compose up --build        # first time ~5-10 min (downloads the face models, builds the website)
+```
+
+3. Open **http://localhost:8000**. The demo accounts are created on the first start (see "Demo accounts" below).
+
+| Command | What it does |
+|---|---|
+| `docker compose up -d` | start in the background |
+| `docker compose logs -f web` | watch the app's log |
+| `docker compose down` | stop (data is kept) |
+| `docker compose down -v` | stop **and delete** the database and photos |
+| `docker compose up --build -d` | rebuild after changing the code |
+| `docker compose exec web python manage.py createsuperuser` | run a Django command inside the app |
+
+The image (`Dockerfile`) is built in 3 steps: the React website, the two buffalo_l model files, then a small
+Python 3.12 image that runs as a normal (non-root) user. Photos are written to `/data/private_media` (a volume);
+nothing from `backend/private_media/`, `.env` or `venv/` on your computer is ever copied into the image (`.dockerignore`).
+
+## Deploy on Railway
+
+Railway builds the `Dockerfile` straight from GitHub and gives the app a public HTTPS address (`*.up.railway.app`).
+The app uses about **0.5 GB of memory** (buffalo_l loaded), so it fits Railway's 1 GB plans.
+
+1. **Push** this repository to GitHub.
+2. On [railway.com](https://railway.com): **New Project → Deploy from GitHub repo →** pick Shondhan.
+   Railway reads `railway.json` and builds the `Dockerfile` (first build ~5-8 min).
+3. In the same project: **+ New → Database → PostgreSQL**.
+4. Open the Shondhan service → **Variables**, add:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (links the database) |
+   | `DJANGO_SECRET_KEY` | a long random string: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
+   | `OTP_DEMO_MODE` | `1` (show SMS codes on screen; there is no SMS provider) |
+   | `SEED_DEMO` | `1` (create the demo accounts on the first start) |
+   | `DEMO_PASSWORD` | your own password for the demo accounts (the README one is public) |
+
+5. **Add a volume** to the Shondhan service (right-click the service → *Attach volume*), mount path **`/data`**.
+   Without it, uploaded photos are lost on every deploy.
+6. Shondhan service → **Settings → Networking → Generate Domain**. That address is the live app.
+   `RAILWAY_PUBLIC_DOMAIN` is set by Railway, and the app trusts it automatically; no host settings needed.
+7. Check **`https://<your-domain>/api/health/`**: `{"ok": true, "database": true, "face_engine": "buffalo_l", "face_models": true}`.
+
+Every push to the connected branch redeploys. On start the container applies database migrations by itself
+(`docker/entrypoint.sh`). Optional variables: `WEB_CONCURRENCY` (worker processes, default 1: each one holds its own
+copy of the face models), `GUNICORN_THREADS` (default 4), `FACE_THREADS` (CPU threads for the face AI, default 2).
+
+## Run it without Docker (for development)
 
 ### 1. Database (once)
 
@@ -292,8 +352,13 @@ The AI only suggests. A case officer always confirms before a family is told som
 ## Project structure
 
 ```
+Dockerfile           the image: website + API + buffalo_l (3 build steps)
+docker-compose.yml   database + app on your computer
+railway.json         Railway: build with the Dockerfile, health check /api/health/
+docker/              entrypoint.sh (migrate, demo accounts, gunicorn), fetch_buffalo.py (model download at build)
+.github/workflows/   CI: backend tests, website build, Docker build
 backend/
-  config/            settings (PostgreSQL from .env), urls
+  config/            settings (PostgreSQL from DATABASE_URL or .env), urls
   accounts/          User model (roles, staff fields), login with lockout, signup, staff application, profile,
                      otp.py + sms.py (SMS codes: console / bulksmsbd / sms.net.bd), PhoneOTP model
   cases/

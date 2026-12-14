@@ -36,6 +36,25 @@ def family_visible(qs):
     return qs.filter(visible_q())
 
 
+# ---------------- health check (Docker / Railway) ----------------
+
+class HealthView(APIView):
+    """200 when the app and its database answer. Says whether face matching is available, without loading it."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = []
+
+    def get(self, request):
+        from django.db import connection
+        try:
+            with connection.cursor() as c:
+                c.execute("SELECT 1")
+        except Exception:
+            return Response({"ok": False, "database": False}, status=503)
+        return Response({"ok": True, "database": True, "face_engine": faces.engine_name() if faces.enabled() else "off",
+                         "face_models": faces.models_present()})
+
+
 # ---------------- notifications (every role) ----------------
 
 class NotificationSerializer(serializers.ModelSerializer):

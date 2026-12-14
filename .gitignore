@@ -116,3 +116,7 @@ temp/
 
 __pycache__/
 *.py[cod]backend/private_media/
+
+# Shondhan: photos of missing and found people never go into git
+backend/private_media/
+backend/face_models/

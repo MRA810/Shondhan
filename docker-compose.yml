@@ -1,0 +1,45 @@
+# Run Shondhan on your own computer with Docker: database + app, nothing else to install.
+#   docker compose up --build        then open http://localhost:8000
+#   docker compose down              stop (your data stays)
+#   docker compose down -v           stop AND delete all data
+# Demo logins are printed in the log on the first start (password: Shondhan@2026 unless DEMO_PASSWORD is set).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shondhan
+      POSTGRES_USER: shondhan
+      POSTGRES_PASSWORD: shondhan_pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shondhan -d shondhan"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    image: shondhan:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://shondhan:shondhan_pass@db:5432/shondhan
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-docker-only-change-me-0123456789abcdefghijklmnop}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_HTTPS: "0"          # plain http on your computer
+      OTP_DEMO_MODE: "1"         # SMS codes shown on screen (no SMS provider)
+      SEED_DEMO: "1"             # demo accounts for every role on the first start
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    volumes:
+      - media:/data              # uploaded photos
+
+volumes:
+  db_data:
+  media:

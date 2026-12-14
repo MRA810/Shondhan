@@ -1,5 +1,6 @@
 """python manage.py seed_demo  -> one demo account per role plus a few sample posts, for trying the app."""
 import io
+import os
 from datetime import timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -11,7 +12,8 @@ from accounts.models import User
 from cases.matching import find_duplicates, run_for_case, run_for_record
 from cases.models import CasePhoto, FoundRecord, MissingCase, RecordPhoto
 
-PASSWORD = "Shondhan@2026"
+# DEMO_PASSWORD lets a public deployment use its own demo password instead of the one in the README.
+PASSWORD = os.getenv("DEMO_PASSWORD") or "Shondhan@2026"
 ACCOUNTS = [
     ("01700000001", "admin", "Admin Rahman", ""),
     ("01700000002", "officer", "Officer Nasrin", "Case Desk, Dhaka"),
@@ -91,6 +93,7 @@ class Command(BaseCommand):
         self._print()
 
     def _print(self):
-        self.stdout.write(f"Password for every demo account: {PASSWORD}")
+        shown = "(from DEMO_PASSWORD)" if os.getenv("DEMO_PASSWORD") else PASSWORD
+        self.stdout.write(f"Password for every demo account: {shown}")
         for phone, role, name, _ in ACCOUNTS:
             self.stdout.write(f"  {role:8} {phone}  {name}")

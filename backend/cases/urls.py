@@ -3,6 +3,7 @@ from django.urls import path
 from . import views as v
 
 urlpatterns = [
+    path("health/", v.HealthView.as_view()),  # for Docker / Railway health checks
     # every role
     path("notifications/", v.NotificationListView.as_view()),
     path("notifications/read/", v.NotificationReadView.as_view()),

@@ -174,6 +174,13 @@ class _Buffalo:
         files = ENGINES["buffalo_l"]["files"]
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
+        # small servers: a fixed number of threads, and no big memory pool kept between photos
+        threads = getattr(settings, "FACE_THREADS", 0)
+        if threads:
+            opts.intra_op_num_threads = threads
+        opts.inter_op_num_threads = 1
+        opts.enable_cpu_mem_arena = False
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         cpu = ["CPUExecutionProvider"]
         self.det = ort.InferenceSession(str(model_dir() / files["detector"]), opts, providers=cpu)
         self.rec = ort.InferenceSession(str(model_dir() / files["recognizer"]), opts, providers=cpu)
@@ -287,6 +294,13 @@ def _load():
 
 def ready():
     return _load() is not None
+
+
+def preload():
+    """Load the models in the background when the server starts (FACE_PRELOAD=1),
+    so the first uploaded photo does not wait for them."""
+    if enabled() and models_present():
+        threading.Thread(target=_load, name="face-preload", daemon=True).start()
 
 
 def embed_image(data):
