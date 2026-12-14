@@ -150,16 +150,19 @@ fi
 echo "[2/4] Applying database migrations..."
 (cd "$BACKEND_DIR" && "$PY" manage.py migrate) || fail "Migrations failed (see above)."
 
-# face AI models (~40 MB, once). Without them matching still works, using the details only.
-if [[ ! -f "$BACKEND_DIR/face_models/face_recognition_sface_2021dec.onnx" ]]; then
-    echo "      Downloading the face matching models (once, ~40 MB)..."
+# face AI models (once: buffalo_l ~280 MB download, sface ~40 MB; FACE_MODEL in .env picks one).
+# Without them matching still works, using the details only.
+if ! (cd "$BACKEND_DIR" && "$PY" manage.py shell -c "from cases import faces; import sys; sys.exit(0 if faces.models_present() else 1)" 2>/dev/null); then
+    echo "      Downloading the face matching models (once)..."
     (cd "$BACKEND_DIR" && "$PY" manage.py download_face_models) \
         || echo "      (could not download face models; photos will not be compared until you run: python manage.py download_face_models)"
 fi
-# photos uploaded before the models were there
+# photos uploaded before the models were there, or done by the other face engine (FACE_MODEL changed)
 (cd "$BACKEND_DIR" && "$PY" manage.py shell -c "
 from cases import faces; from cases.models import CasePhoto, RecordPhoto
-import sys; sys.exit(0 if faces.ready() and (CasePhoto.objects.filter(kind='photo', face_status__in=['pending','off']).exists() or RecordPhoto.objects.filter(kind='photo', face_status__in=['pending','off']).exists()) else 1)" 2>/dev/null) \
+n = faces.vector_size()
+todo = lambda M: M.objects.filter(kind='photo', face_status__in=['pending','off']).exists() or any(len(v or []) != n for v in M.objects.filter(kind='photo', face_status='ok').values_list('face_vector', flat=True))
+import sys; sys.exit(0 if faces.ready() and (todo(CasePhoto) or todo(RecordPhoto)) else 1)" 2>/dev/null) \
     && { echo "      Checking faces in older photos..."; (cd "$BACKEND_DIR" && "$PY" manage.py process_faces) || true; }
 
 # first run: add the demo accounts so there is something to log in with

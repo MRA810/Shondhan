@@ -194,17 +194,56 @@ Only pairs scoring **over 50** are stored; families are notified about them stra
 
 ### Photo matching (face AI)
 
-Every face photo is checked by a face AI: **OpenCV YuNet** finds the face, **SFace** turns it into 128 numbers.
-Both are free (Apache-2.0), run on a normal laptop CPU (≈50–150 ms per photo), and need ~40 MB of model files.
-`start_server.sh` installs `opencv-python-headless` and downloads the models the first time it runs. To do it by hand:
+Every face photo is checked by a face AI. There are two engines; `FACE_MODEL` in `.env` picks one:
+
+| `FACE_MODEL` | Finds the face | Turns it into numbers | Licence | Download | Speed (laptop CPU) |
+|---|---|---|---|---|---|
+| `buffalo_l` (default) | SCRFD-10G | ArcFace R50 (WebFace600K), 512 numbers | **non-commercial research only** (see below) | ~280 MB pack, 2 files kept (~190 MB) | ≈0.5 s per photo |
+| `sface` | OpenCV YuNet | SFace, 128 numbers | Apache-2.0, free for any use | ~40 MB | ≈20–150 ms per photo |
+
+Both run on a normal CPU: `buffalo_l` through `onnxruntime`, `sface` through `opencv-python-headless`.
+We run the buffalo_l model files directly instead of installing the `insightface` package: that package needs the full
+`opencv-python` (it clashes with the headless one) plus scipy and scikit-image. `cases/faces.py` repeats InsightFace's
+own detection and face-alignment steps, and only the detector and recognizer are kept (the age, gender and 3D-landmark
+models in the pack are not used). `start_server.sh` downloads the models the first time it runs. To do it by hand:
 
 ```bash
 cd backend
-venv/bin/pip install -r requirements.txt
-venv/bin/python manage.py download_face_models     # once
+venv/bin/python -m pip install -r requirements.txt
+venv/bin/python manage.py download_face_models     # once (for the FACE_MODEL in .env)
 venv/bin/python manage.py face_check me1.jpg me2.jpg friend.jpg   # test it on your own photos
-venv/bin/python manage.py process_faces            # photos uploaded before the models were installed
+venv/bin/python manage.py process_faces            # photos uploaded before, or done by the other engine
 ```
+
+The two engines' numbers cannot be compared with each other. After changing `FACE_MODEL`, run `process_faces`
+(`start_server.sh` does it for you); until then, photos done by the other engine are left out of matching.
+
+#### Why buffalo_l, and its licence
+
+**We use InsightFace buffalo_l for this hackathon because it is much better at the photos Shondhan actually gets**:
+family snapshots taken years apart, side views, poor light, and hospital or police photos of injured or unconscious people.
+On our own test photos (24 photos, 7 people) both engines found every face, but buffalo_l kept different people far apart
+while scoring the same person just as high:
+
+| | SFace | buffalo_l |
+|---|---|---|
+| Same person, front-facing photos (lowest cosine) | 0.485 | 0.493 |
+| Different people (highest cosine) | 0.261 | 0.056 |
+| Safety margin between the two | 0.224 | **0.437** |
+
+So a stranger is much less likely to be shown to a family as a "possible match". Neither engine reliably matched a
+full side profile to a front photo, which is why matching keeps the *best* pair across all photos and why the report asks for a front photo.
+This is a small test; the threshold (`same` in `cases/faces.py`, 0.30 for buffalo_l) should be checked on more photos.
+
+**Licence.** The InsightFace *code* is MIT, but the pre-trained buffalo_l *model files* are released by InsightFace
+**for non-commercial research purposes only**. Shondhan uses them only as a non-commercial hackathon prototype, under those terms:
+- the model files are not included in this repository (`*.onnx` is git-ignored); each install downloads them from InsightFace's official release;
+- nothing here is sold, and no fee is charged for it.
+
+**Before any commercial use** (a paid service, a contract, or a deployment run by or for a company), we will take
+the legal steps one by one: get a commercial licence from InsightFace (contact: contact@insightface.ai) or switch to a model
+whose licence allows it. `FACE_MODEL=sface` (Apache-2.0) works without any change to the rest of the app and is the
+safe choice until then. We will also review the data-protection rules for face data that apply where it is deployed.
 
 **How photos and details are combined.** The program measures how many details *both* sides gave
 (gender, age, height, area, marks, clothing, looks, name = 110 points max): that share is the *coverage*.
@@ -216,8 +255,8 @@ venv/bin/python manage.py process_faces            # photos uploaded before the 
 | Almost none (e.g. an unconscious person with only a photo) | 20% | 80% |
 
 `final = (1 − w) × details + w × face%`, with `w = 0.2 + 0.6 × (1 − coverage)`.
-The face % is the best pair among all family photos × all found-person photos (cosine similarity, 50% at OpenCV's
-0.363 "same person" threshold). A small or blurry face pulls the face % towards 50% ("not sure") instead of giving a firm yes or no.
+The face % is the best pair among all family photos × all found-person photos (cosine similarity, 50% at the engine's
+"same person" threshold: 0.30 for buffalo_l, 0.363 for SFace). A small or blurry face pulls the face % towards 50% ("not sure") instead of giving a firm yes or no.
 A gender mismatch or the same ID number still decides on its own. If either side has no clear face, only the details are used.
 Police and hospital duplicates use the same rule.
 
@@ -261,7 +300,7 @@ backend/
     models.py        MissingCase, CasePhoto, FoundRecord, RecordPhoto, Match, MergeRequest, Notification, AuditLog
     traits.py        shared dropdown vocabulary, mark validation (incl. the 3D point "pos": [x, y, z]) (body regions → places, marks, clothing, colours, traits, ID types)
     matching.py      scoring (details + photos), duplicate detection
-    faces.py         face AI: find face, 128 numbers, compare, background processing
+    faces.py         face AI (buffalo_l or SFace): find face, turn it into numbers, compare, background processing
     services.py      notifications, audit, officer review, reunite, merge
     views.py, urls.py, tests.py
     management/commands/seed_demo.py

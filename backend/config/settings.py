@@ -111,6 +111,8 @@ SIMPLE_JWT = {
 
 # Face matching (cases/faces.py). FACE_MATCHING=off turns it off. Models live in backend/face_models/.
 FACE_MATCHING = os.getenv("FACE_MATCHING", "on")
+# buffalo_l = InsightFace (stronger; model files are NON-COMMERCIAL research only, see README) | sface = OpenCV (Apache-2.0)
+FACE_MODEL = os.getenv("FACE_MODEL", "buffalo_l")
 FACE_MODEL_DIR = BASE_DIR / "face_models"
 FACE_ASYNC = os.getenv("FACE_ASYNC", "1") == "1"  # find faces in a background thread after upload
 

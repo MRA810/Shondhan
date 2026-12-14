@@ -24,7 +24,7 @@ echo "[4/5] Static files (admin pages)..."
 (cd "$B" && "$PY" manage.py collectstatic --no-input -v 0) || fail "collectstatic failed."
 
 echo "[5/5] Face matching models..."
-if [[ -f "$B/face_models/face_recognition_sface_2021dec.onnx" ]]; then echo "      already there"
+if (cd "$B" && "$PY" manage.py shell -c "from cases import faces; import sys; sys.exit(0 if faces.models_present() else 1)" 2>/dev/null); then echo "      already there"
 else (cd "$B" && "$PY" manage.py download_face_models) || echo "      (download failed; photos won't be compared until: python manage.py download_face_models)"; fi
 
 (cd "$B" && "$PY" manage.py check --deploy 2>&1 | grep -E "WARNING|ERROR" | grep -v "W004\|W008\|W021" | head -5) || true

@@ -17,6 +17,7 @@ class Command(BaseCommand):
     def handle(self, photos, **_):
         if not faces.ready():
             raise CommandError("Face models are not available. Run: python manage.py download_face_models")
+        self.stdout.write(f"Face engine: {faces.engine()['label']}")
         found = []
         import os
         for path in photos:

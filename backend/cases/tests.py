@@ -481,8 +481,9 @@ from django.core.management import call_command
 from . import faces as face_ai
 from .matching import face_weight, run_for_record
 
-SAME = [1.0] + [0.0] * 127          # stand-ins for the 128 face numbers (unit length)
-OTHER = [0.0, 1.0] + [0.0] * 126     # cosine 0 with SAME: clearly a different face
+N = face_ai.vector_size()             # 512 for buffalo_l, 128 for sface
+SAME = [1.0] + [0.0] * (N - 1)        # stand-ins for the face numbers (unit length)
+OTHER = [0.0, 1.0] + [0.0] * (N - 2)  # cosine 0 with SAME: clearly a different face
 SPARSE_CASE = dict(person_age="", division="", marks="[]", clothing="[]", traits="{}")
 SPARSE_RECORD = dict(age_min="", age_max="", marks="[]", clothing="[]", traits="{}", condition="unconscious")
 
@@ -499,8 +500,16 @@ class FaceWeightTests(APITestCase):
 
     def test_calibration(self):
         self.assertAlmostEqual(face_ai.calibrate(face_ai.SAME_PERSON_COSINE), 0.5)
-        self.assertGreater(face_ai.calibrate(0.6), 0.95)
-        self.assertLess(face_ai.calibrate(0.1), 0.01)
+        self.assertGreater(face_ai.calibrate(face_ai.SAME_PERSON_COSINE + 0.25), 0.99)
+        self.assertLess(face_ai.calibrate(face_ai.SAME_PERSON_COSINE - 0.25), 0.01)
+
+    def test_numbers_from_the_other_engine_are_ignored(self):
+        with override_settings(FACE_MODEL="sface"):
+            self.assertEqual(face_ai.vector_size(), 128)
+            self.assertAlmostEqual(face_ai.calibrate(0.363), 0.5)
+        with override_settings(FACE_MODEL="buffalo_l"):
+            self.assertEqual(face_ai.vector_size(), 512)
+            self.assertAlmostEqual(face_ai.calibrate(0.30), 0.5)
 
 
 @override_settings(FACE_MATCHING="on", FACE_ASYNC=False)
@@ -619,3 +628,19 @@ class BothSidesToldTests(Base):
         self.post_record(condition="deceased")
         self.post_case()
         self.assertEqual(self.told(Match.objects.get()), (0, 1))
+
+
+@override_settings(FACE_MATCHING="on", FACE_ASYNC=False)
+class FaceEngineSwitchTests(Base):
+    def test_old_engine_numbers_are_skipped_then_redone(self):
+        cid = self.post_case(**SPARSE_CASE).json()["id"]
+        rid = self.post_record(**SPARSE_RECORD).json()["id"]
+        old = [1.0] + [0.0] * 127 if N != 128 else [1.0] + [0.0] * 511  # numbers from the other engine
+        set_face(CasePhoto.objects.filter(case_id=cid), old)
+        set_face(RecordPhoto.objects.filter(record_id=rid), old)
+        run_for_record(FoundRecord.objects.get())
+        self.assertFalse(Match.objects.exists())  # not compared: different engine, not "the same face"
+        with mock.patch.object(face_ai, "ready", return_value=True), \
+             mock.patch.object(face_ai, "embed_image", return_value={"vector": SAME, "quality": 0.9}):
+            face_ai.run("case", cid)  # the case photos are redone with this engine
+        self.assertTrue(all(len(p.face_vector) == N for p in CasePhoto.objects.filter(case_id=cid, kind="photo")))
