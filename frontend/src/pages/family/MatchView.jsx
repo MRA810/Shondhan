@@ -5,11 +5,41 @@ import PrintButton from "../../components/PrintSheet.jsx";
 import { usePrefs } from "../../prefs.jsx";
 import { useSession } from "../../session.jsx";
 import { useEffect } from "react";
-import { Band, Icon, Loaded, PersonFacts, PhotoGrid, Score, StatusPill } from "../../components/ui.jsx";
+import { Band, Icon, Loaded, PersonFacts, PhotoGrid, StatusPill } from "../../components/ui.jsx";
+import { MatchPercents } from "./parts.jsx";
+
+// The first thing on the page: where the person is now and who to call, large and highlighted.
+// For a restricted record it is all the family gets (no photos, details or condition).
+function WhereBox({ m }) {
+  const { t, dateTime } = usePrefs();
+  const r = m.record;
+  const supervisor = [r.supervisor_name, r.supervisor_designation].filter(Boolean).join(", ");
+  return (
+    <section className="wherebox" aria-labelledby="where-title">
+      <p className="wherelabel" id="where-title"><Icon name="pin" /> {t("whereNow")}</p>
+      <p className="whereplace">{r.found_place}</p>
+      <p className="wherearea">{[r.found_area, r.division && t(`div_${r.division}`)].filter(Boolean).join(" · ")}</p>
+      <dl className="wheredl">
+        {(r.organization || r.source) && <><dt>{t(r.limited ? "dc_supervisor" : "wb_with")}</dt>
+          <dd>{[supervisor, r.organization].filter(Boolean).join(", ") || t(`src_${r.source}`)}</dd></>}
+        <dt>{t("contact")}</dt>
+        <dd><strong>{[r.contact_name, r.contact_phone].filter(Boolean).join(" · ")}</strong></dd>
+        {r.case_officer && <><dt>{t("dc_officer")}</dt><dd>{r.case_officer}</dd></>}
+        <dt>{t("dc_date")}</dt>
+        <dd>{dateTime(r.found_at)}</dd>
+      </dl>
+      <div className="row wherebtns">
+        <a className="primary inline" href={`tel:${r.contact_phone}`}><Icon name="phone" /> {t("callNow")}</a>
+        {!r.limited && <PrintButton kind="record" data={r} label={t("printTakeAlong")} />}
+      </div>
+      <p className="note">{t("dc_note")}</p>
+    </section>
+  );
+}
 
 export default function MatchView() {
   const { id } = useParams();
-  const { t, dateTime } = usePrefs();
+  const { t } = usePrefs();
   const { refreshUnread } = useSession();
   const q = useApi(() => getFamilyMatch(id), [id]);
   useEffect(() => { if (q.data) refreshUnread(); }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -19,15 +49,20 @@ export default function MatchView() {
         <Link className="link backlink" to={`/cases/${m.case_id}`}>← {t("backToCase", { name: m.case_name })}</Link>
         <section className="panel">
           <div className="scorehead">
-            {!m.restricted && <Score value={m.score} big />}
             <div>
               <h1>{t("matchTitle")}</h1>
               <p>{t("forCase", { name: m.case_name })}</p>
-              <div className="row"><Band band={m.band} />{m.status === "confirmed" && <StatusPill status="confirmed" />}</div>
+              <div className="row">{!m.restricted && <Band band={m.band} />}{m.status === "confirmed" && <StatusPill status="confirmed" />}</div>
             </div>
           </div>
+          {!m.restricted && (
+            <>
+              <MatchPercents m={m} />
+              <p className="muted pctoverall">{t("pc_overall", { pct: m.score })}</p>
+            </>
+          )}
           {m.restricted ? (
-            <p className="warn">{t("restrictedLong")}</p>
+            <p className="warn">{t(m.record ? "dc_intro" : "restrictedLong", { name: m.case_name })}</p>
           ) : (
             <>
               <p className="warn">{t("matchNote")}</p>
@@ -41,26 +76,15 @@ export default function MatchView() {
           )}
         </section>
 
+        {m.record && <WhereBox m={m} />}
+
         {!m.restricted && (
-          <>
-            <section className="panel">
-              <h2>{t("whereNow")}</h2>
-              <p className="big"><strong>{m.record.found_place}</strong>{m.record.found_area ? `, ${m.record.found_area}` : ""}</p>
-              <p>{t(`src_${m.record.source}`)}{m.record.organization ? ` · ${m.record.organization}` : ""} · {t(`div_${m.record.division}`)}</p>
-              <p className="muted">{t("foundDate", { date: dateTime(m.record.found_at) })}</p>
-              <p>{t(`cond_${m.record.condition}`)}</p>
-              <p>{t("contact")}: {m.record.contact_name} {m.record.contact_phone}</p>
-              <div className="row mt">
-                <a className="primary inline" href={`tel:${m.record.contact_phone}`}><Icon name="phone" /> {t("callNow")}</a>
-                <PrintButton kind="record" data={m.record} label={t("printTakeAlong")} />
-              </div>
-            </section>
-            <section className="panel">
-              <h2>{t("foundPerson")}</h2>
-              <PhotoGrid kind="record" photos={m.record.photo_ids} alt={t("foundPhoto")} />
-              <PersonFacts p={m.record} hide={["division"]} />
-            </section>
-          </>
+          <section className="panel">
+            <h2>{t("foundPerson")}</h2>
+            <p>{t(`cond_${m.record.condition}`)}</p>
+            <PhotoGrid kind="record" photos={m.record.photo_ids} alt={t("foundPhoto")} />
+            <PersonFacts p={m.record} hide={["division"]} />
+          </section>
         )}
       </>
     )}</Loaded>

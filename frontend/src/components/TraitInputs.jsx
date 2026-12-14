@@ -3,7 +3,8 @@ import { usePrefs } from "../prefs.jsx";
 import { BODY, CLOTHING_ITEMS, COLORS, MARK_TYPES, TRAITS } from "../traits.js";
 import { PIN_COLORS, hasWebGL, partCenter } from "../body/bodyMap.js";
 import { BodyModel, marksToPins } from "../body/MarksFigure.jsx";
-import { Loading } from "./ui.jsx";
+import { Loading, cmToFtIn } from "./ui.jsx";
+import { normDigits } from "../hooks.js";
 
 export function Select({ id, value, onChange, options, label, prefix, blank = "choose", required, error }) {
   const { t } = usePrefs();
@@ -29,6 +30,68 @@ export function Field({ id, label, error, hint, children }) {
       {children}
       {error && <p className="fielderr" id={`${id}-err`} role="alert">{t(error)}</p>}
     </>
+  );
+}
+
+// Height: feet + inches by default, or centimetres. The value given and returned is always cm (a string, "" = not given),
+// because matching and the server work in cm. The chosen unit is remembered on this device.
+const UNIT_KEY = "shondhan_height_unit";
+const digits = (v) => normDigits(v).replace(/[^\d.]/g, "");
+const ftInToCm = (ft, inch) => (ft === "" && inch === "" ? "" : String(Math.round(((+ft || 0) * 12 + (+inch || 0)) * 2.54)));
+const splitCm = (cm) => {
+  if (cm === "" || cm == null || Number.isNaN(+normDigits(cm))) return { ft: "", inch: "" };
+  const { ft, inch } = cmToFtIn(+normDigits(cm));
+  return { ft: String(ft), inch: String(inch) };
+};
+
+export function HeightInput({ id, value, onChange, error }) {
+  const { t, num } = usePrefs();
+  const [unit, setUnit] = useState(() => { try { return localStorage.getItem(UNIT_KEY) || "ft"; } catch { return "ft"; } });
+  const [parts, setParts] = useState(() => splitCm(value));
+  const cm = value == null ? "" : String(value);
+  // a value set from outside (a saved draft, a record being edited) refreshes the feet / inches boxes
+  useEffect(() => {
+    if (ftInToCm(parts.ft, parts.inch) !== normDigits(cm)) setParts(splitCm(cm));
+  }, [cm]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (u) => {
+    setUnit(u);
+    if (u === "ft") setParts(splitCm(cm));
+    try { localStorage.setItem(UNIT_KEY, u); } catch { /* private mode */ }
+  };
+  const setPart = (k) => (e) => {
+    const next = { ...parts, [k]: digits(e.target.value).slice(0, 2) };
+    setParts(next);
+    onChange(ftInToCm(next.ft, next.inch));
+  };
+  const invalid = { "aria-invalid": !!error, "aria-describedby": error ? `${id}-err` : undefined };
+  return (
+    <div className="heightin">
+      <div className="heighthead">
+        <label htmlFor={unit === "ft" ? `${id}-ft` : id}>{t("height")}</label>
+        <div className="segs small" role="group" aria-label={t("h_unit")}>
+          {["ft", "cm"].map((u) => (
+            <button key={u} type="button" className={unit === u ? "seg on" : "seg"} aria-pressed={unit === u} onClick={() => pick(u)}>
+              {t(u === "ft" ? "h_unitFt" : "h_unitCm")}
+            </button>
+          ))}
+        </div>
+      </div>
+      {unit === "ft" ? (
+        <div className="heightboxes">
+          <input id={`${id}-ft`} inputMode="numeric" maxLength={2} value={parts.ft} onChange={setPart("ft")} aria-label={t("h_ft")} {...invalid} />
+          <span>{t("h_ft")}</span>
+          <input id={`${id}-in`} inputMode="numeric" maxLength={2} value={parts.inch} onChange={setPart("inch")} aria-label={t("h_in")} {...invalid} />
+          <span>{t("h_in")}</span>
+          {cm && <span className="muted heightcm">= {num(cm)} {t("h_cm")}</span>}
+        </div>
+      ) : (
+        <div className="heightboxes">
+          <input id={id} inputMode="numeric" maxLength={3} value={cm} onChange={(e) => onChange(digits(e.target.value).slice(0, 3))} {...invalid} />
+          <span>{t("h_cm")}</span>
+        </div>
+      )}
+      {error && <p className="fielderr" id={`${id}-err`} role="alert">{t(error)}</p>}
+    </div>
   );
 }
 

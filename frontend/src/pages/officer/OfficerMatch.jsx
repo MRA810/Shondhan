@@ -4,14 +4,14 @@ import { getOfficerMatch, reunite, reviewMatch } from "../../api.js";
 import { useApi } from "../../hooks.js";
 import MarksFigure from "../../body/MarksFigure.jsx";
 import { usePrefs } from "../../prefs.jsx";
-import { Band, Confirm, Icon, Loaded, Photo, PhotoGrid, Score, StatusPill, ageText, clothText, markText, traitsText } from "../../components/ui.jsx";
+import { Band, Confirm, Icon, Loaded, Photo, PhotoGrid, Score, StatusPill, ageText, clothText, heightText, markText, traitsText } from "../../components/ui.jsx";
 
 function Compare({ c, r, reasons }) {
   const { t, dateTime } = usePrefs();
   const rows = [
     ["gender", "gender", t(`g_${c.gender}`), t(`g_${r.gender}`)],
     ["age", "age", ageText(t, c), ageText(t, r)],
-    ["height", "height", c.height_cm ? t("cm", { n: c.height_cm }) : "", r.height_cm ? t("cm", { n: r.height_cm }) : ""],
+    ["height", "height", heightText(t, c.height_cm), heightText(t, r.height_cm)],
     ["division", "division", c.division ? t(`div_${c.division}`) : "", t(`div_${r.division}`)],
     ["looks", "looks", traitsText(t, c.traits).join(", "), traitsText(t, r.traits).join(", ")],
     ["clothing", "clothing", [...c.clothing.map((x) => clothText(t, x)), c.belongings].filter(Boolean).join(", "),

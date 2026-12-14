@@ -128,6 +128,8 @@ def score(case, rec, explain=None, detail=None):
 
     if case.id_number and _norm_id(case.id_number) == _norm_id(rec.id_number):
         log("id", 97, "same ID number")
+        if detail is not None:
+            detail.update(detail_score=100, face_score=None, face_pair=None)
         return 97, ["id"]
     both = lambda x, y: bool(x) and bool(y)
     avail += 12 if (case.gender in ("male", "female") and rec.gender in ("male", "female")) else 0
@@ -203,6 +205,8 @@ def score(case, rec, explain=None, detail=None):
         log("dates", -20, "found before the last-seen date")
 
     coverage = min(1.0, avail / FULL_DETAILS)
+    if detail is not None:  # "details match": of the details both sides gave, how much agrees (shown to families)
+        detail["detail_score"] = max(0, min(100, round(100 * pts / avail))) if avail else None
     face = face_similarity(case, rec)
     if face is not None:
         trait_pts = pts
@@ -282,12 +286,14 @@ def _upsert(case, rec):
             existing.delete()
         return None, False
     if existing:
-        if existing.score != s or existing.reasons != why or existing.face_score != detail.get("face_score"):
+        if (existing.score != s or existing.reasons != why or existing.face_score != detail.get("face_score")
+                or existing.detail_score != detail.get("detail_score")):
             existing.score, existing.reasons = s, why
             existing.face_score, existing.face_pair = detail.get("face_score"), detail.get("face_pair")
-            existing.save(update_fields=["score", "reasons", "face_score", "face_pair"])
+            existing.detail_score = detail.get("detail_score")
+            existing.save(update_fields=["score", "reasons", "face_score", "face_pair", "detail_score"])
         return existing, False
-    return Match.objects.create(case=case, record=rec, score=s, reasons=why,
+    return Match.objects.create(case=case, record=rec, score=s, reasons=why, detail_score=detail.get("detail_score"),
                                 face_score=detail.get("face_score"), face_pair=detail.get("face_pair")), True
 
 

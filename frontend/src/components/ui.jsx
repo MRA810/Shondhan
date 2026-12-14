@@ -19,6 +19,7 @@ const PATHS = {
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11",
   close: "M6 6l12 12M18 6 6 18",
   mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  pin: "M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 };
 
 export const Icon = ({ name }) => (
@@ -123,6 +124,17 @@ export const markText = (t, m) =>
 
 export const clothText = (t, c) => [c.color ? t(`color_${c.color}`) : "", t(`cloth_${c.item}`)].filter(Boolean).join(" ");
 
+// Height is stored in cm; shown as feet + inches with the cm beside it: "5 ft 6 in (168 cm)".
+export const cmToFtIn = (cm) => {
+  const total = Math.round(Number(cm) / 2.54);
+  return { ft: Math.floor(total / 12), inch: total % 12 };
+};
+export const heightText = (t, cm) => {
+  if (!cm) return "";
+  const { ft, inch } = cmToFtIn(cm);
+  return t("heightFtIn", { ft, in: inch, cm: Math.round(Number(cm)) });
+};
+
 export const traitsText = (t, tr = {}) =>
   Object.entries(tr).filter(([, v]) => v).map(([k, v]) => `${t(`tr_${k}`)}: ${t(`tv_${k}_${v}`)}`);
 
@@ -133,7 +145,7 @@ export function PersonFacts({ p, hide = [], figure = true }) {
   const add = (k, v) => { if (v && !hide.includes(k)) rows.push([k, v]); };
   add("gender", p.gender && p.gender !== "unknown" ? t(`g_${p.gender}`) : p.gender === "unknown" ? t("g_unknown") : "");
   add("age", ageText(t, p));
-  add("height", p.height_cm ? t("cm", { n: p.height_cm }) : "");
+  add("height", heightText(t, p.height_cm));
   add("looks", traitsText(t, p.traits).join(" · "));
   add("clothing", (p.clothing || []).map((c) => clothText(t, c)).join(", "));
   add("belongings", p.belongings);

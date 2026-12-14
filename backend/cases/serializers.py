@@ -129,8 +129,8 @@ class FamilyMatchSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Match
-        fields = ("id", "case_id", "case_name", "score", "band", "reasons", "status", "restricted",
-                  "created_at", "record")
+        fields = ("id", "case_id", "case_name", "score", "face_score", "detail_score", "band", "reasons", "status",
+                  "restricted", "created_at", "record")
 
     def get_case_name(self, obj):
         return obj.case.person_name
@@ -138,7 +138,17 @@ class FamilyMatchSerializer(serializers.ModelSerializer):
     def get_record(self, obj):
         rec = obj.record
         if obj.restricted:
-            return None
+            # Deceased: never photos, looks or marks. Once a case officer has confirmed the match, the match page
+            # (detail only, not lists or alerts) tells the family where the person is and who is responsible.
+            if not self.context.get("detail") or obj.status != Match.Status.CONFIRMED:
+                return None
+            rep = rec.reporter
+            return {"limited": True, "source": rec.source, "division": rec.division,
+                    "found_place": rec.found_place, "found_area": rec.found_area, "found_at": rec.found_at,
+                    "contact_name": rec.contact_name, "contact_phone": rec.contact_phone,
+                    "organization": rep.organization, "supervisor_name": rep.get_full_name() or rep.first_name,
+                    "supervisor_designation": rep.designation,
+                    "case_officer": (obj.reviewed_by.get_full_name() or obj.reviewed_by.first_name) if obj.reviewed_by else ""}
         data = {f: getattr(rec, f) for f in FAMILY_RECORD_FIELDS}
         data["photo_ids"] = [p["id"] for p in photo_list(rec, (PhotoKind.PHOTO,))]
         data["organization"] = rec.reporter.organization
@@ -151,7 +161,7 @@ class FamilyMatchSerializer(serializers.ModelSerializer):
     def to_representation(self, obj):
         data = super().to_representation(obj)
         if obj.restricted:  # nothing identifying leaves the server
-            data.update(score=None, band="restricted", reasons=[])
+            data.update(score=None, face_score=None, detail_score=None, band="restricted", reasons=[])
         return data
 
 
@@ -310,7 +320,7 @@ class QueueSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Match
-        fields = ("id", "score", "band", "reasons", "status", "restricted", "created_at", "case", "record", "face_score")
+        fields = ("id", "score", "band", "reasons", "status", "restricted", "created_at", "case", "record", "face_score", "detail_score")
 
     def get_case(self, obj):
         c = obj.case

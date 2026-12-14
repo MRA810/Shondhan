@@ -4,12 +4,12 @@ import { createCase, registerWithReport } from "../../api.js";
 import { normDigits, serverErrors, validPhone } from "../../hooks.js";
 import { usePrefs } from "../../prefs.jsx";
 import { DIVISIONS, ID_TYPES, RELATIONS } from "../../traits.js";
-import { Icon, clothText, markText, traitsText } from "../../components/ui.jsx";
+import { Icon, clothText, heightText, markText, traitsText } from "../../components/ui.jsx";
 import RefPicture from "../../components/RefPicture.jsx";
 import MarksFigure from "../../body/MarksFigure.jsx";
 import MarksVideo from "../../components/MarksVideo.jsx";
 import OtpField from "../../components/OtpField.jsx";
-import { ClothingEditor, Field, MarksEditor, PhotoPicker, Select, TraitsPicker } from "../../components/TraitInputs.jsx";
+import { ClothingEditor, Field, HeightInput, MarksEditor, PhotoPicker, Select, TraitsPicker } from "../../components/TraitInputs.jsx";
 
 const DRAFT_KEY = "shondhan_report_draft";
 const EMPTY = {
@@ -188,7 +188,7 @@ export default function ReportWizard({ guest }) {
       : f.marks.map((m, i) => `${n(i + 1)}. ${markText(t, m)}`).join(" · ");
     return [
       ["who", join(f.person_name, f.relationship && t(`rel_${f.relationship}`)), true],
-      ["basics", join(f.gender && t(`g_${f.gender}`), f.person_age && t("ageYears", { n: +num(f.person_age) }), f.height_cm && t("cm", { n: +num(f.height_cm) })), true],
+      ["basics", join(f.gender && t(`g_${f.gender}`), f.person_age && t("ageYears", { n: +num(f.person_age) }), f.height_cm && heightText(t, +num(f.height_cm))), true],
       ["lastSeen", join(f.last_seen_place, f.division && t(`div_${f.division}`), f.last_seen_at && new Date(f.last_seen_at).toLocaleString())],
       ["looks", join(...traitsText(t, f.traits), f.cannot_speak && t("cannotSpeak"))],
       ["clothing", join(f.clothing.map((c) => clothText(t, c)).join(", "), f.belongings)],
@@ -239,7 +239,7 @@ export default function ReportWizard({ guest }) {
             {err.gender && <p className="fielderr" id="gender-err" role="alert">{t(err.gender)}</p>}
             <div className="grid2">
               <div><Field id="person_age" label={t("c_age")} error={err.person_age}><input id="person_age" inputMode="numeric" value={f.person_age} onChange={set("person_age")} {...inv("person_age")} /></Field></div>
-              <div><Field id="height_cm" label={t("height")} error={err.height_cm}><input id="height_cm" inputMode="numeric" value={f.height_cm} onChange={set("height_cm")} {...inv("height_cm")} /></Field></div>
+              <div><HeightInput id="height_cm" value={f.height_cm} onChange={(v) => val("height_cm", v)} error={err.height_cm} /></div>
             </div>
           </>
         )}

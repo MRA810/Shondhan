@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { getPhoto } from "../api.js";
 import { usePrefs } from "../prefs.jsx";
 import { PIN_COLORS, hasWebGL } from "../body/bodyMap.js";
-import { Icon, ageText, clothText, markText, traitsText } from "./ui.jsx";
+import { Icon, ageText, clothText, heightText, markText, traitsText } from "./ui.jsx";
 
 /*
  * A4 sheet for printing (or "Save as PDF" in the print dialog).
@@ -44,7 +44,7 @@ function Sheet({ kind, data, contact, onReady }) {
   const add = (k, v) => v && rows.push([k, v]);
   add("gender", data.gender ? t(`g_${data.gender}`) : "");
   add("age", ageText(t, data));
-  add("height", data.height_cm ? t("cm", { n: data.height_cm }) : "");
+  add("height", heightText(t, data.height_cm));
   add("looks", traitsText(t, data.traits).join(", "));
   add("clothing", (data.clothing || []).map((c) => clothText(t, c)).join(", "));
   add("belongings", data.belongings);

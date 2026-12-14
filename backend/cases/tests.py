@@ -204,6 +204,15 @@ class MatchingFlowTests(Base):
         self.assertNotIn("Morgue", self.f.get("/api/family/summary/").content.decode())
         self.assertNotIn("Morgue", self.f.get("/api/notifications/").content.decode())
         self.assertEqual(self.f.get(f"/api/photos/record/{photo.id}/").status_code, 404)
+        # the match page itself tells the family where the person is and who to contact, and nothing else
+        rec = self.f.get(f"/api/family/matches/{m.id}/").json()["record"]
+        self.assertTrue(rec["limited"])
+        self.assertEqual(rec["found_place"], "Morgue X")
+        self.assertEqual(rec["contact_phone"], FoundRecord.objects.get(pk=rec_id).contact_phone)
+        self.assertEqual((rec["supervisor_name"], rec["case_officer"]),
+                         (self.medical.get_full_name() or self.medical.first_name, self.officer.get_full_name() or self.officer.first_name))
+        for hidden in ("photo_ids", "traits", "marks", "clothing", "gender", "condition", "medical_notes", "notes"):
+            self.assertNotIn(hidden, rec)
 
     def test_officer_rejects_and_family_no_longer_sees_it(self):
         self.post_case()
@@ -644,3 +653,36 @@ class FaceEngineSwitchTests(Base):
              mock.patch.object(face_ai, "embed_image", return_value={"vector": SAME, "quality": 0.9}):
             face_ai.run("case", cid)  # the case photos are redone with this engine
         self.assertTrue(all(len(p.face_vector) == N for p in CasePhoto.objects.filter(case_id=cid, kind="photo")))
+
+
+class MatchPercentTests(Base):
+    """Families see two numbers for a living match: how alike the faces are, then how alike the details are."""
+
+    def test_living_match_shows_face_and_details_percent(self):
+        cid = self.post_case().json()["id"]
+        self.post_record()
+        m = Match.objects.get(case_id=cid)
+        self.assertIsNotNone(m.detail_score)
+        self.assertTrue(0 < m.detail_score <= 100)
+        d = self.f.get(f"/api/family/matches/{m.id}/").json()
+        self.assertEqual((d["detail_score"], d["face_score"]), (m.detail_score, m.face_score))  # face: None until photos are compared
+        row = self.f.get("/api/family/summary/").json()["matches"][0]
+        self.assertEqual(row["detail_score"], m.detail_score)
+
+    def test_details_percent_drops_when_details_disagree(self):
+        self.post_case()
+        self.post_record()
+        good = Match.objects.get().detail_score
+        Match.objects.all().delete()
+        self.post_record(age_min=20, age_max=25, traits=json.dumps({"skin": "fair", "hair": "black"}))
+        worse = Match.objects.filter().order_by("-id").first()
+        if worse:  # may fall under the threshold altogether
+            self.assertLess(worse.detail_score, good)
+
+    def test_restricted_match_hides_both(self):
+        cid = self.post_case().json()["id"]
+        self.post_record(condition="deceased")
+        m = Match.objects.get(case_id=cid)
+        self.o.post(f"/api/officer/matches/{m.id}/", {"decision": "confirm"}, format="json")
+        d = self.f.get(f"/api/family/matches/{m.id}/").json()
+        self.assertEqual((d["score"], d["face_score"], d["detail_score"]), (None, None, None))

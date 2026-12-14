@@ -172,9 +172,9 @@ class CaseDetailView(FamilyView):
 class FamilyMatchView(FamilyView):
     def get(self, request, pk):
         m = get_object_or_404(family_visible(Match.objects.filter(case__owner=request.user))
-                              .select_related("case", "record__reporter"), pk=pk)
-        if not m.restricted:  # "who visited which victim info"
-            services.audit(request, "view", "record", m.record_id, match=m.id)
+                              .select_related("case", "record__reporter", "reviewed_by"), pk=pk)
+        # "who visited which victim info" (for a deceased record: the place and contact shown after confirmation)
+        services.audit(request, "view", "record", m.record_id, match=m.id, **({"restricted": True} if m.restricted else {}))
         Notification.objects.filter(user=request.user, match=m, is_read=False).update(is_read=True)
         return Response(FamilyMatchSerializer(m, context={"detail": True}).data)
 

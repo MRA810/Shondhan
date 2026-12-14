@@ -6,7 +6,7 @@ import { usePrefs } from "../../prefs.jsx";
 import { useSession } from "../../session.jsx";
 import { CONDITIONS, DIVISIONS, ID_TYPES } from "../../traits.js";
 import { Loading, LoadError } from "../../components/ui.jsx";
-import { ClothingEditor, Field, MarksEditor, PhotoPicker, Select, TraitsPicker } from "../../components/TraitInputs.jsx";
+import { ClothingEditor, Field, HeightInput, MarksEditor, PhotoPicker, Select, TraitsPicker } from "../../components/TraitInputs.jsx";
 
 const pad = (n) => String(n).padStart(2, "0");
 const toLocalInput = (iso) => {
@@ -116,7 +116,7 @@ export default function RecordForm() {
       <Field id="name_hint" label={t("f_nameHint")} hint={t("nameHintHelp")}><input id="name_hint" maxLength={100} value={f.name_hint} onChange={set("name_hint")} /></Field>
       <div className="grid2">
         <div><Select id="gender" label={t("c_gender")} value={f.gender} onChange={(v) => val("gender", v)} options={["male", "female", "other", "unknown"]} prefix="g_" error={err.gender} /></div>
-        <div><Field id="height_cm" label={t("height")}><input id="height_cm" inputMode="numeric" value={f.height_cm} onChange={set("height_cm")} /></Field></div>
+        <div><HeightInput id="height_cm" value={f.height_cm} onChange={(v) => val("height_cm", v)} /></div>
         <div><Field id="age_min" label={t("ageMin")} error={err.age_min}><input id="age_min" inputMode="numeric" value={f.age_min} onChange={set("age_min")} {...inv("age_min")} /></Field></div>
         <div><Field id="age_max" label={t("ageMax")}><input id="age_max" inputMode="numeric" value={f.age_max} onChange={set("age_max")} /></Field></div>
       </div>

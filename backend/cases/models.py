@@ -185,6 +185,7 @@ class Match(models.Model):
     reasons = models.JSONField(default=list, blank=True)
     face_score = models.PositiveSmallIntegerField(null=True, blank=True)  # 0-100, best face pair; null = photos not compared
     face_pair = models.JSONField(null=True, blank=True)                  # [case photo id, record photo id] of that pair
+    detail_score = models.PositiveSmallIntegerField(null=True, blank=True)  # 0-100, share of the details both sides gave that agree
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     reviewed_at = models.DateTimeField(null=True, blank=True)
